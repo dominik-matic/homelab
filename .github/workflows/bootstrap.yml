@@ -1,0 +1,36 @@
+name: bootstrap
+
+on:
+  push:
+    branches: [master]
+    paths: ["ansible/**", ".github/workflows/bootstrap.yml"]
+  workflow_dispatch:
+
+concurrency: bootstrap
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: pipx install ansible-core
+
+      # Same paths as on a workstation, so ansible.cfg and the ProxyCommand
+      # through Hetzner (for tailnet-only hosts) work unchanged.
+      - name: SSH key and pinned host keys
+        env:
+          ANSIBLE_PRIVATE_KEY: ${{ secrets.ANSIBLE_PRIVATE_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$ANSIBLE_PRIVATE_KEY" > ~/.ssh/ansible
+          chmod 600 ~/.ssh/ansible
+          cat > ~/.ssh/known_hosts <<'KNOWN'
+          78.18.42.56 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDv7paEaADyCNyUvyyHAtREeRxmHwUNFtUMBeS+77Bn3
+          100.64.0.3 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIfcqYr/XIkSGYy233kHRVHr3Mh8rmW+1h3Pswb0T5Vh
+          KNOWN
+
+      - name: Run site.yml
+        working-directory: ansible
+        run: ansible-playbook site.yml

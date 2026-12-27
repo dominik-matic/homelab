@@ -1,0 +1,44 @@
+# Shared by server and agents.
+- name: memory cgroup controllers
+  ansible.builtin.slurp:
+    src: /sys/fs/cgroup/cgroup.controllers
+  register: cgroup_controllers
+
+- name: require the memory cgroup (k3s needs it)
+  ansible.builtin.assert:
+    that: "'memory' in (cgroup_controllers.content | b64decode).split()"
+    fail_msg: >-
+      The memory cgroup is disabled on {{ inventory_hostname }}. On Raspberry Pi OS, append
+      'cgroup_memory=1 cgroup_enable=memory' to /boot/firmware/cmdline.txt and reboot.
+    quiet: true
+
+# k3s binds to the tailnet, so it must start after tailscaled has brought
+# tailscale0 up.
+- name: k3s directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/rancher/k3s
+    - "/etc/systemd/system/{{ k3s_service }}.service.d"
+
+- name: start k3s after tailscale
+  ansible.builtin.copy:
+    src: 10-after-tailscale.conf
+    dest: "/etc/systemd/system/{{ k3s_service }}.service.d/10-after-tailscale.conf"
+    mode: "0644"
+  notify: reload systemd
+
+- name: installed k3s version
+  ansible.builtin.command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: k3s install script
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /usr/local/lib/k3s-install.sh
+    mode: "0755"
