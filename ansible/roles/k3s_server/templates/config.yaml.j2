@@ -1,4 +1,4 @@
-# Managed by Ansible (homelab repo).
+# Managed by Ansible
 node-name: {{ inventory_hostname }}
 node-ip: {{ tailscale_ip }}
 node-external-ip: {{ public_ip }}
@@ -8,13 +8,9 @@ tls-san:
   - {{ tailscale_ip }}
   - {{ inventory_hostname }}.dnet.dominikmatic.com
 write-kubeconfig-mode: "0600"
-# Traefik comes from Flux (pinned, with Gateway API).
 disable:
   - traefik
-# Only system components run here: k3s's own addons tolerate this taint, and
-# Traefik gets an explicit toleration. Apps go to the agents.
 node-taint:
   - CriticalAddonsOnly=true:NoExecute
-# ServiceLB (the LoadBalancer for Traefik) runs only on labelled nodes.
 node-label:
   - svccontroller.k3s.cattle.io/enablelb=true

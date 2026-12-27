@@ -3,7 +3,7 @@ name: bootstrap
 on:
   push:
     branches: [master]
-    paths: ["ansible/**", ".github/workflows/bootstrap.yml"]
+    paths: ["ansible/**", "clusters/main/flux-system/**", ".github/workflows/bootstrap.yml"]
   workflow_dispatch:
 
 concurrency: bootstrap
@@ -17,8 +17,6 @@ jobs:
       - name: Install Ansible
         run: pipx install ansible-core
 
-      # Same paths as on a workstation, so ansible.cfg and the ProxyCommand
-      # through Hetzner (for tailnet-only hosts) work unchanged.
       - name: SSH key and pinned host keys
         env:
           ANSIBLE_PRIVATE_KEY: ${{ secrets.ANSIBLE_PRIVATE_KEY }}
@@ -33,4 +31,7 @@ jobs:
 
       - name: Run site.yml
         working-directory: ansible
+        env:
+          FLUX_DEPLOY_KEY: ${{ secrets.FLUX_DEPLOY_KEY }}
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
         run: ansible-playbook site.yml

@@ -1,0 +1,2 @@
+flux_deploy_key: "{{ lookup('env', 'FLUX_DEPLOY_KEY') }}"
+sops_age_key: "{{ lookup('env', 'SOPS_AGE_KEY') }}"

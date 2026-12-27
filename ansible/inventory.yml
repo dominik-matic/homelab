@@ -11,8 +11,6 @@ all:
           public_ip: 78.18.42.56
     k3s_agents:
       vars:
-        # Agents are only reachable over the tailnet: hop through Hetzner, so
-        # this works the same from CI as from a machine on the tailnet.
         ansible_ssh_common_args: >-
           -o ProxyCommand="ssh -i ~/.ssh/ansible -W %h:%p -q ansible@78.18.42.56"
       hosts:

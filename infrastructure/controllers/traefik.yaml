@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traefik
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: traefik
+  namespace: traefik
+spec:
+  interval: 24h
+  url: https://traefik.github.io/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: traefik
+  namespace: traefik
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: traefik
+      version: 43.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: traefik
+  values:
+    nodeSelector:
+      kubernetes.io/hostname: hetzner
+    tolerations:
+      - key: CriticalAddonsOnly
+        operator: Exists
+    service:
+      spec:
+        # Preserve client source IPs
+        externalTrafficPolicy: Local
+    providers:
+      kubernetesIngress:
+        enabled: false
+      kubernetesGateway:
+        enabled: true
+    gatewayClass:
+      enabled: true
+    gateway:
+      enabled: false

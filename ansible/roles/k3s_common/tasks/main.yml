@@ -1,4 +1,3 @@
-# Shared by server and agents.
 - name: memory cgroup controllers
   ansible.builtin.slurp:
     src: /sys/fs/cgroup/cgroup.controllers
@@ -12,8 +11,6 @@
       'cgroup_memory=1 cgroup_enable=memory' to /boot/firmware/cmdline.txt and reboot.
     quiet: true
 
-# k3s binds to the tailnet, so it must start after tailscaled has brought
-# tailscale0 up.
 - name: k3s directories
   ansible.builtin.file:
     path: "{{ item }}"

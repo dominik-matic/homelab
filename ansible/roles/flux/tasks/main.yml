@@ -1,0 +1,41 @@
+- name: require the Flux secrets
+  ansible.builtin.assert:
+    that:
+      - flux_deploy_key | length > 0
+      - sops_age_key | length > 0
+    fail_msg: Set FLUX_DEPLOY_KEY and SOPS_AGE_KEY in the environment.
+    quiet: true
+
+- name: Flux manifests on the server
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../clusters/main/flux-system/"
+    dest: /var/lib/homelab/flux-system/
+    mode: "0644"
+    directory_mode: "0755"
+
+- name: diff Flux components and sync config
+  ansible.builtin.command: k3s kubectl diff --server-side -k /var/lib/homelab/flux-system
+  register: flux_diff
+  changed_when: false
+  failed_when: flux_diff.rc > 1
+
+- name: apply Flux components and sync config
+  ansible.builtin.command: >-
+    k3s kubectl apply --server-side --force-conflicts -k /var/lib/homelab/flux-system
+  when: flux_diff.rc == 1
+
+- name: diff Flux secrets
+  ansible.builtin.command: k3s kubectl diff --server-side -f -
+  args:
+    stdin: "{{ lookup('template', 'secrets.yaml.j2') }}"
+  register: secrets_diff
+  changed_when: false
+  failed_when: secrets_diff.rc > 1
+  no_log: true
+
+- name: apply Flux secrets
+  ansible.builtin.command: k3s kubectl apply --server-side --force-conflicts -f -
+  args:
+    stdin: "{{ lookup('template', 'secrets.yaml.j2') }}"
+  when: secrets_diff.rc == 1
+  no_log: true
