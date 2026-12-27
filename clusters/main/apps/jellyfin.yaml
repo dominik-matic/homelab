@@ -1,0 +1,31 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: jellyfin-and-chill
+  namespace: flux-system
+spec:
+  interval: 5m
+  ref:
+    branch: master
+  url: https://github.com/dominik-matic/jellyfin-and-chill
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: jellyfin
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infra-configs
+  interval: 10m
+  path: ./deploy
+  prune: true
+  wait: true
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: jellyfin-and-chill
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
