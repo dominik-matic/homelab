@@ -13,16 +13,24 @@
     mode: "0644"
     directory_mode: "0755"
 
-- name: diff Flux components and sync config
-  ansible.builtin.command: k3s kubectl diff --server-side -k /var/lib/homelab/flux-system
-  register: flux_diff
+- name: diff Flux components
+  ansible.builtin.command: k3s kubectl diff --server-side -f /var/lib/homelab/flux-system/gotk-components.yaml
+  register: components_diff
   changed_when: false
-  failed_when: flux_diff.rc > 1
+  failed_when: false
 
-- name: apply Flux components and sync config
+- name: apply Flux components
   ansible.builtin.command: >-
-    k3s kubectl apply --server-side --force-conflicts -k /var/lib/homelab/flux-system
-  when: flux_diff.rc == 1
+    k3s kubectl apply --server-side --force-conflicts
+    -f /var/lib/homelab/flux-system/gotk-components.yaml
+  when: components_diff.rc != 0
+
+- name: wait for the Flux CRDs
+  ansible.builtin.command: >-
+    k3s kubectl wait --for=condition=Established --timeout=60s
+    crd/gitrepositories.source.toolkit.fluxcd.io
+    crd/kustomizations.kustomize.toolkit.fluxcd.io
+  changed_when: false
 
 - name: diff Flux secrets
   ansible.builtin.command: k3s kubectl diff --server-side -f -
@@ -30,12 +38,24 @@
     stdin: "{{ lookup('template', 'secrets.yaml.j2') }}"
   register: secrets_diff
   changed_when: false
-  failed_when: secrets_diff.rc > 1
+  failed_when: false
   no_log: true
 
 - name: apply Flux secrets
   ansible.builtin.command: k3s kubectl apply --server-side --force-conflicts -f -
   args:
     stdin: "{{ lookup('template', 'secrets.yaml.j2') }}"
-  when: secrets_diff.rc == 1
+  when: secrets_diff.rc != 0
   no_log: true
+
+- name: diff Flux sync config
+  ansible.builtin.command: k3s kubectl diff --server-side -f /var/lib/homelab/flux-system/gotk-sync.yaml
+  register: sync_diff
+  changed_when: false
+  failed_when: false
+
+- name: apply Flux sync config
+  ansible.builtin.command: >-
+    k3s kubectl apply --server-side --force-conflicts
+    -f /var/lib/homelab/flux-system/gotk-sync.yaml
+  when: sync_diff.rc != 0
