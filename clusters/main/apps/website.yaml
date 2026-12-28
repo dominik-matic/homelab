@@ -7,7 +7,9 @@ spec:
   interval: 5m
   ref:
     branch: main
-  url: https://github.com/dominik-matic/my-website
+  url: ssh://git@github.com/dominik-matic/my-website
+  secretRef:
+    name: my-website-deploy-key
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -25,3 +27,81 @@ spec:
   sourceRef:
     kind: GitRepository
     name: my-website
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: my-website
+  namespace: flux-system
+spec:
+  image: ghcr.io/dominik-matic/my-website
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: heimdallr
+  namespace: flux-system
+spec:
+  image: ghcr.io/dominik-matic/heimdallr
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: my-website
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: my-website
+  filterTags:
+    pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: heimdallr
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: heimdallr
+  filterTags:
+    pattern: '^main-[a-f0-9]+-(?P<ts>[0-9]+)$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: website
+  namespace: flux-system
+spec:
+  interval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: my-website
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: fluxcdbot
+        email: fluxcdbot@users.noreply.github.com
+      messageTemplate: |
+        Bump images
+
+        {{ range .Changed.Changes -}}
+        - {{ .OldValue }} -> {{ .NewValue }}
+        {{ end -}}
+    push:
+      branch: main
+  update:
+    path: ./deploy
+    strategy: Setters
